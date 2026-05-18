@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0e14">
+<title>BP Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Fira+Code:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0a0e14;
+  --surface: #111720;
+  --surface2: #161e2a;
+  --border: #1e2d3d;
+  --border2: #253545;
+  --accent: #4fc3f7;
+  --accent2: #81d4fa;
+  --red: #ef5350;
+  --orange: #ff8a65;
+  --yellow: #ffd54f;
+  --green: #66bb6a;
+  --text: #e8f0f7;
+  --muted: #5a7a95;
+  --muted2: #3d5a73;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Outfit', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background-image:
+    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(79,195,247,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 90% 80%, rgba(129,212,250,0.04) 0%, transparent 50%);
+}
+
+/* HEADER */
+header {
+  padding: max(env(safe-area-inset-top, 12px), 12px) 20px 14px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(10,14,20,0.92);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.logo { display: flex; align-items: baseline; gap: 8px; }
+.logo-mark { font-family: 'Instrument Serif', serif; font-style: italic; font-size: 24px; color: var(--accent); }
+.logo-text { font-size: 12px; color: var(--muted); font-weight: 300; letter-spacing: 2px; text-transform: uppercase; }
+.icon-btn {
+  background: none; border: 1px solid var(--border); color: var(--muted);
+  width: 36px; height: 36px; border-radius: 10px; cursor: pointer; font-size: 15px;
+  display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+}
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* MAIN */
+main { padding: 22px 18px max(env(safe-area-inset-bottom, 32px), 40px); max-width: 480px; margin: 0 auto; }
+
+/* TABS */
+.tabs {
+  display: flex; gap: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 4px; margin-bottom: 22px;
+}
+.tab {
+  flex: 1; padding: 8px 4px; border: none; border-radius: 8px;
+  background: none; color: var(--muted);
+  font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 500;
+  cursor: pointer; transition: all 0.2s;
+}
+.tab.active { background: var(--surface2); color: var(--accent); border: 1px solid var(--border2); }
+
+/* PANELS */
+.panel { display: none; animation: fadeIn 0.2s ease; }
+.panel.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* CAPTURE ZONE */
+.capture-zone {
+  background: var(--surface); border: 1.5px dashed var(--border2);
+  border-radius: 18px; padding: 36px 24px; text-align: center;
+  cursor: pointer; transition: all 0.25s;
+}
+.capture-zone:hover, .capture-zone:active { border-color: var(--accent); background: rgba(79,195,247,0.04); }
+.capture-icon {
+  width: 60px; height: 60px; border-radius: 50%;
+  background: linear-gradient(135deg, rgba(79,195,247,0.15), rgba(129,212,250,0.05));
+  border: 1px solid rgba(79,195,247,0.2);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 16px; font-size: 26px;
+}
+.capture-zone h2 { font-family: 'Instrument Serif', serif; font-size: 20px; margin-bottom: 6px; font-weight: 400; }
+.capture-zone p { color: var(--muted); font-size: 13px; line-height: 1.6; font-weight: 300; }
+#fileInput { display: none; }
+
+/* PREVIEW */
+#previewWrap { display: none; margin-top: 14px; position: relative; }
+#preview { width: 100%; border-radius: 14px; display: block; border: 1px solid var(--border); max-height: 300px; object-fit: contain; background: #000; }
+.retake-btn {
+  position: absolute; top: 10px; right: 10px;
+  background: rgba(10,14,20,0.88); border: 1px solid var(--border2); color: var(--muted);
+  padding: 6px 12px; border-radius: 8px; font-size: 12px; cursor: pointer;
+  backdrop-filter: blur(6px); font-family: 'Outfit', sans-serif; transition: all 0.2s;
+}
+.retake-btn:hover { color: var(--text); }
+
+/* ANALYZE BTN */
+#analyzeBtn {
+  display: none; width: 100%; margin-top: 12px; padding: 15px;
+  background: linear-gradient(135deg, #163550, #1a4a6b);
+  border: 1px solid rgba(79,195,247,0.25); border-radius: 14px;
+  color: var(--accent2); font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 500;
+  cursor: pointer; letter-spacing: 0.4px; transition: all 0.2s;
+}
+#analyzeBtn:hover { background: linear-gradient(135deg, #1a3d5c, #1e5580); }
+#analyzeBtn:active { transform: scale(0.98); }
+#analyzeBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* STATUS */
+#status {
+  display: none; margin-top: 12px; padding: 12px 16px; border-radius: 12px;
+  font-size: 13px; line-height: 1.5; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--muted);
+}
+#status.error { border-color: rgba(239,83,80,0.4); color: #ef9a9a; background: rgba(239,83,80,0.08); }
+#status.success { border-color: rgba(102,187,106,0.4); color: #a5d6a7; background: rgba(102,187,106,0.08); }
+#status.loading { border-color: rgba(79,195,247,0.3); color: var(--accent); }
+.spinner {
+  display: inline-block; width: 12px; height: 12px;
+  border: 2px solid rgba(79,195,247,0.3); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin 0.8s linear infinite;
+  margin-right: 8px; vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* READING CARD */
+#readingCard { display: none; margin-top: 18px; }
+.rcard { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+.rcard-top {
+  padding: 13px 18px; display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.rcard-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px; font-weight: 500; }
+.bp-badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 600; letter-spacing: 0.4px; }
+.metrics-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--border); }
+.metric-cell { background: var(--surface); padding: 20px 10px 16px; text-align: center; }
+.mc-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; font-weight: 500; }
+.mc-value { font-family: 'Fira Code', monospace; font-size: 32px; font-weight: 500; line-height: 1; color: var(--text); }
+.mc-unit { font-size: 10px; color: var(--muted2); margin-top: 5px; font-family: 'Fira Code', monospace; }
+.rcard-actions { padding: 12px 14px; border-top: 1px solid var(--border); display: flex; gap: 7px; flex-wrap: wrap; }
+
+/* EDIT PANEL */
+.edit-panel { display: none; padding: 16px 18px; border-top: 1px solid var(--border); gap: 12px; flex-direction: column; background: var(--surface2); }
+.edit-panel.open { display: flex; }
+.ep-title { font-size: 12px; color: var(--muted); font-weight: 500; }
+.ep-row { display: flex; gap: 10px; }
+.ep-field { flex: 1; }
+.ep-field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.8px; }
+.ep-field input {
+  width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--text); font-family: 'Fira Code', monospace; font-size: 20px;
+  padding: 10px 12px; text-align: center; transition: border-color 0.2s;
+}
+.ep-field input:focus { outline: none; border-color: var(--accent); }
+.ep-actions { display: flex; gap: 8px; }
+
+/* SYNC BANNER */
+.sync-banner {
+  background: rgba(76,175,80,0.07); border: 1px solid rgba(76,175,80,0.18);
+  border-radius: 14px; padding: 13px 16px; display: flex; gap: 12px; align-items: center; margin-top: 14px;
+}
+.sync-banner-icon { font-size: 20px; flex-shrink: 0; }
+.sync-banner-text strong { font-size: 13px; font-weight: 600; color: #a5d6a7; display: block; margin-bottom: 2px; }
+.sync-banner-text span { font-size: 12px; color: var(--muted); font-weight: 300; }
+
+/* BUTTONS */
+.btn {
+  padding: 8px 13px; border-radius: 10px; font-size: 13px;
+  font-family: 'Outfit', sans-serif; font-weight: 500; cursor: pointer; border: none;
+  transition: all 0.2s; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+}
+.btn-ghost { background: none; border: 1px solid var(--border); color: var(--muted); }
+.btn-ghost:hover { border-color: var(--muted); color: var(--text); }
+.btn-accent { background: rgba(79,195,247,0.1); border: 1px solid rgba(79,195,247,0.22); color: var(--accent); }
+.btn-accent:hover { background: rgba(79,195,247,0.18); }
+.btn-save { background: rgba(102,187,106,0.1); border: 1px solid rgba(102,187,106,0.25); color: #a5d6a7; }
+.btn-save:hover { background: rgba(102,187,106,0.18); }
+.btn-sheets { background: rgba(76,175,80,0.1); border: 1px solid rgba(76,175,80,0.25); color: #a5d6a7; font-size: 12px; }
+.btn-sheets:hover { background: rgba(76,175,80,0.18); }
+
+/* HISTORY */
+.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.section-title { font-family: 'Instrument Serif', serif; font-size: 20px; font-weight: 400; }
+.history-controls { display: flex; gap: 6px; }
+#historyList { display: flex; flex-direction: column; gap: 8px; }
+.history-item {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 12px 14px; display: flex; align-items: center; gap: 11px;
+  transition: border-color 0.2s, background 0.2s; animation: itemIn 0.25s ease;
+}
+@keyframes itemIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.hi-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.hi-readings { flex: 1; font-family: 'Fira Code', monospace; font-size: 15px; font-weight: 500; }
+.hi-sep { color: var(--muted2); font-size: 12px; margin: 0 2px; }
+.hi-hr { font-size: 12px; color: var(--muted); }
+.hi-right { text-align: right; flex-shrink: 0; }
+.hi-date { font-size: 11px; color: var(--muted); line-height: 1.5; }
+.hi-cat { font-size: 10px; font-weight: 600; letter-spacing: 0.4px; margin-top: 1px; }
+.hi-del {
+  background: none; border: none; color: var(--border2); font-size: 20px;
+  cursor: pointer; padding: 2px 6px; border-radius: 6px; transition: all 0.2s; line-height: 1; flex-shrink: 0;
+}
+.hi-del:hover { color: var(--red); background: rgba(239,83,80,0.08); }
+.empty-state { text-align: center; color: var(--muted); padding: 48px 0; font-size: 14px; line-height: 1.7; font-weight: 300; }
+.empty-icon { font-size: 36px; display: block; margin-bottom: 12px; opacity: 0.45; }
+
+/* TRENDS */
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+.stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; font-weight: 500; }
+.stat-value { font-family: 'Fira Code', monospace; font-size: 22px; color: var(--text); }
+.stat-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+#chartWrap { display: none; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
+.chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.chart-title { font-family: 'Instrument Serif', serif; font-size: 16px; font-weight: 400; color: var(--muted); }
+.chart-legend { display: flex; gap: 12px; }
+.cl-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.cl-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* SETTINGS MODAL */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+  z-index: 200; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  align-items: flex-end; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border2); border-bottom: none;
+  border-radius: 22px 22px 0 0; width: 100%; max-width: 480px;
+  padding-bottom: max(env(safe-area-inset-bottom, 20px), 20px);
+  animation: slideUp 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  max-height: 90dvh; overflow-y: auto;
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.modal-handle { width: 36px; height: 4px; background: var(--border2); border-radius: 2px; margin: 14px auto 0; }
+.modal-head { padding: 16px 20px 14px; border-bottom: 1px solid var(--border); }
+.modal-head h2 { font-family: 'Instrument Serif', serif; font-size: 20px; font-weight: 400; }
+.modal-head p { font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 300; line-height: 1.5; }
+.modal-body { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+.form-group label { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; font-weight: 600; }
+.form-group input {
+  width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--text); font-family: 'Fira Code', monospace; font-size: 12px;
+  padding: 11px 13px; transition: border-color 0.2s;
+}
+.form-group input:focus { outline: none; border-color: var(--accent); }
+.hint { font-size: 11px; color: var(--muted2); margin-top: 5px; line-height: 1.5; font-weight: 300; }
+.hint a { color: var(--accent); text-decoration: none; }
+.hint strong { color: var(--accent2); font-weight: 500; }
+hr.divider { border: none; border-top: 1px solid var(--border); }
+.section-label {
+  font-size: 10px; color: var(--muted); text-transform: uppercase;
+  letter-spacing: 1.5px; font-weight: 600; padding: 0;
+}
+.free-badge {
+  display: inline-block; background: rgba(102,187,106,0.12);
+  border: 1px solid rgba(102,187,106,0.25); color: #a5d6a7;
+  font-size: 10px; padding: 2px 8px; border-radius: 20px;
+  font-weight: 600; letter-spacing: 0.5px; margin-left: 8px; vertical-align: middle;
+}
+.modal-foot { padding: 0 20px; display: flex; gap: 10px; }
+.modal-foot .btn { flex: 1; padding: 13px; font-size: 14px; justify-content: center; }
+
+/* TOAST */
+#toast {
+  position: fixed; bottom: max(env(safe-area-inset-bottom, 20px), 24px); left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--surface2); border: 1px solid var(--border2); color: var(--text);
+  padding: 10px 20px; border-radius: 24px; font-size: 13px; white-space: nowrap;
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1); z-index: 400; pointer-events: none;
+}
+#toast.show { transform: translateX(-50%) translateY(0); }
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-mark">♥︎ BP</span>
+    <span class="logo-text">Tracker</span>
+  </div>
+  <button class="icon-btn" onclick="openSettings()">⚙</button>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('capture',this)">📷 Capture</button>
+    <button class="tab" onclick="switchTab('history',this)">📋 History</button>
+    <button class="tab" onclick="switchTab('trends',this)">📈 Trends</button>
+  </div>
+
+  <!-- CAPTURE -->
+  <div class="panel active" id="panel-capture">
+    <div class="capture-zone" id="captureZone" onclick="document.getElementById('fileInput').click()">
+      <div class="capture-icon">📷</div>
+      <h2>Capture Reading</h2>
+      <p>Tap to photograph your blood pressure monitor.<br>Gemini AI will read the numbers automatically — free.</p>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" capture="environment">
+
+    <div id="previewWrap">
+      <img id="preview" src="" alt="BP monitor">
+      <button class="retake-btn" onclick="retake()">✕ Retake</button>
+    </div>
+
+    <button id="analyzeBtn" onclick="analyze()">✦ Read Monitor with AI</button>
+    <div id="status"></div>
+
+    <div id="readingCard">
+      <div class="rcard">
+        <div class="rcard-top">
+          <span class="rcard-label">Reading</span>
+          <span class="bp-badge" id="bpBadge"></span>
+        </div>
+        <div class="metrics-row">
+          <div class="metric-cell">
+            <div class="mc-label">Systolic</div>
+            <div class="mc-value" id="valSys">—</div>
+            <div class="mc-unit">mmHg</div>
+          </div>
+          <div class="metric-cell">
+            <div class="mc-label">Diastolic</div>
+            <div class="mc-value" id="valDia">—</div>
+            <div class="mc-unit">mmHg</div>
+          </div>
+          <div class="metric-cell">
+            <div class="mc-label">Heart Rate</div>
+            <div class="mc-value" id="valHr">—</div>
+            <div class="mc-unit">bpm</div>
+          </div>
+        </div>
+        <div id="editPanel" class="edit-panel">
+          <span class="ep-title">Correct values if needed:</span>
+          <div class="ep-row">
+            <div class="ep-field"><label>Systolic</label><input type="number" id="editSys" min="60" max="260"></div>
+            <div class="ep-field"><label>Diastolic</label><input type="number" id="editDia" min="40" max="160"></div>
+            <div class="ep-field"><label>HR</label><input type="number" id="editHr" min="30" max="220"></div>
+          </div>
+          <div class="ep-actions">
+            <button class="btn btn-accent" onclick="applyEdits()">✓ Apply</button>
+            <button class="btn btn-ghost" onclick="closeEdit()">Cancel</button>
+          </div>
+        </div>
+        <div class="rcard-actions">
+          <button class="btn btn-save" onclick="saveReading()">✦ Save Reading</button>
+          <button class="btn btn-ghost" onclick="openEdit()">✎ Edit</button>
+          <button class="btn btn-ghost" onclick="retake()">↺ Retake</button>
+        </div>
+      </div>
+      <div class="sync-banner" id="syncBanner" style="display:none">
+        <span class="sync-banner-icon">📊</span>
+        <div class="sync-banner-text">
+          <strong>Sheets sync enabled</strong>
+          <span>Saving will push this row to your Google Sheet automatically.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="panel" id="panel-history">
+    <div class="section-header">
+      <span class="section-title">All Readings</span>
+      <div class="history-controls">
+        <button class="btn btn-ghost" onclick="exportCSV()" style="font-size:12px">↓ CSV</button>
+        <button class="btn btn-sheets" onclick="syncAllToSheets()">⬆ Sheets</button>
+      </div>
+    </div>
+    <div id="historyList"></div>
+  </div>
+
+  <!-- TRENDS -->
+  <div class="panel" id="panel-trends">
+    <div id="statsGrid" class="stats-grid" style="display:none"></div>
+    <div id="chartWrap">
+      <div class="chart-header">
+        <span class="chart-title">Blood Pressure Over Time</span>
+        <div class="chart-legend">
+          <div class="cl-item"><div class="cl-dot" style="background:#4fc3f7"></div>Sys</div>
+          <div class="cl-item"><div class="cl-dot" style="background:#81d4fa"></div>Dia</div>
+          <div class="cl-item"><div class="cl-dot" style="background:#ef5350"></div>HR</div>
+        </div>
+      </div>
+      <canvas id="bpChart"></canvas>
+    </div>
+    <div id="trendsEmpty" class="empty-state" style="display:none">
+      <span class="empty-icon">📈</span>Save at least 2 readings to see trends.
+    </div>
+  </div>
+</main>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settingsModal" onclick="overlayClick(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <h2>Settings</h2>
+      <p>Keys are stored only in your browser's local storage — never sent anywhere except the specific service they belong to.</p>
+    </div>
+    <div class="modal-body">
+
+      <span class="section-label">AI Vision <span class="free-badge">FREE</span></span>
+
+      <div class="form-group">
+        <label>Google Gemini API Key</label>
+        <input type="password" id="sGeminiKey" placeholder="AIzaSy…" autocomplete="off">
+        <div class="hint">
+          Get a free key (no credit card) at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>.<br>
+          Sign in with your Google account → <strong>Get API key</strong> → Create. Free tier: 1,500 requests/day.
+        </div>
+      </div>
+
+      <hr class="divider">
+      <span class="section-label">Google Sheets Sync <span style="font-size:10px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></span>
+
+      <div class="form-group">
+        <label>Sheet ID</label>
+        <input type="text" id="sSheetId" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgm…" autocomplete="off">
+        <div class="hint">From your Sheet URL: /spreadsheets/d/<strong>SHEET_ID</strong>/edit</div>
+      </div>
+      <div class="form-group">
+        <label>Google Sheets API Key</label>
+        <input type="password" id="sGoogleKey" placeholder="AIzaSy…" autocomplete="off">
+        <div class="hint">
+          From <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a> → APIs &amp; Services → Credentials → Create API Key.<br>
+          Enable <strong>Google Sheets API</strong>. Set sheet sharing to <em>Anyone with the link can edit</em>.
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Sheet Tab Name</label>
+        <input type="text" id="sSheetTab" placeholder="Sheet1">
+        <div class="hint">Leave blank to use Sheet1.</div>
+      </div>
+
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeSettings()">Cancel</button>
+      <button class="btn btn-accent" onclick="saveSettings()">Save Settings</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────
+let currentReading = null;
+let imageBase64 = null;
+let imageMime = 'image/jpeg';
+let chartInst = null;
+
+// ─── STORAGE ─────────────────────────────────────────────
+const LS = {
+  get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set: (k,v) => localStorage.setItem(k, JSON.stringify(v)),
+};
+const getSettings = () => LS.get('bp_settings') || {};
+const getHistory  = () => LS.get('bp_history')  || [];
+const saveHistory = h => LS.set('bp_history', h);
+
+// ─── TABS ─────────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
+  if (name === 'history') renderHistory();
+  if (name === 'trends')  renderTrends();
+}
+
+// ─── FILE INPUT ───────────────────────────────────────────
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  imageMime = file.type || 'image/jpeg';
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const dataUrl = ev.target.result;
+    imageBase64 = dataUrl.split(',')[1];
+    document.getElementById('preview').src = dataUrl;
+    document.getElementById('previewWrap').style.display = 'block';
+    document.getElementById('analyzeBtn').style.display = 'block';
+    document.getElementById('captureZone').style.display = 'none';
+    document.getElementById('readingCard').style.display = 'none';
+    setStatus('');
+  };
+  reader.readAsDataURL(file);
+});
+
+function retake() {
+  imageBase64 = null; currentReading = null;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('previewWrap').style.display  = 'none';
+  document.getElementById('analyzeBtn').style.display   = 'none';
+  document.getElementById('captureZone').style.display  = 'block';
+  document.getElementById('readingCard').style.display  = 'none';
+  setStatus('');
+}
+
+// ─── ANALYZE WITH GEMINI ──────────────────────────────────
+async function analyze() {
+  const settings = getSettings();
+  if (!settings.geminiKey) {
+    setStatus('⚠ Add your Gemini API key in Settings first. It\'s free — no credit card needed.', 'error');
+    return;
+  }
+  if (!imageBase64) { setStatus('No image selected.', 'error'); return; }
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  setStatus('<span class="spinner"></span>Analyzing image with Gemini…', 'loading');
+
+  try {
+    // Gemini 2.5 Flash — free tier, multimodal
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${settings.geminiKey}`;
+
+    const body = {
+      contents: [{
+        parts: [
+          {
+            inline_data: {
+              mime_type: imageMime,
+              data: imageBase64
+            }
+          },
+          {
+            text: `This is a photo of a blood pressure monitor display. Extract the three numeric readings shown.
+Respond with ONLY a JSON object — no explanation, no markdown, no backticks:
+{"systolic": 120, "diastolic": 80, "heartRate": 65}
+Use null for any value that is not visible or unreadable.`
+          }
+        ]
+      }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 128,
+        temperature: 0
+      }
+    };
+
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      const msg = err.error?.message || `Gemini API error ${resp.status}`;
+      // Helpful hint for common errors
+      if (resp.status === 400) throw new Error(msg + ' — check your API key is correct.');
+      if (resp.status === 429) throw new Error('Rate limit hit. Try again in a moment.');
+      throw new Error(msg);
+    }
+
+    const data = await resp.json();
+
+    // Extract text from Gemini response structure
+    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+
+    let parsed;
+    try {
+      parsed = JSON.parse(raw.replace(/```json|```/g,'').trim());
+    } catch {
+      throw new Error('Could not parse AI response. Try a clearer, well-lit photo.');
+    }
+
+    const { systolic, diastolic, heartRate } = parsed;
+    if (!systolic && !diastolic && !heartRate) {
+      throw new Error('No readings detected. Ensure the monitor display is clearly visible and well-lit.');
+    }
+
+    currentReading = {
+      systolic:  systolic  || null,
+      diastolic: diastolic || null,
+      heartRate: heartRate || null,
+      timestamp: Date.now()
+    };
+    displayReading(currentReading);
+    setStatus('');
+
+  } catch (err) {
+    setStatus('✕ ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ─── DISPLAY READING ──────────────────────────────────────
+function displayReading(r) {
+  document.getElementById('valSys').textContent = r.systolic  ?? '—';
+  document.getElementById('valDia').textContent = r.diastolic ?? '—';
+  document.getElementById('valHr').textContent  = r.heartRate ?? '—';
+
+  const cat = bpCat(r.systolic, r.diastolic);
+  const badge = document.getElementById('bpBadge');
+  badge.textContent = cat.label;
+  badge.style.background = cat.bg;
+  badge.style.color = cat.color;
+
+  document.getElementById('editSys').value = r.systolic  || '';
+  document.getElementById('editDia').value = r.diastolic || '';
+  document.getElementById('editHr').value  = r.heartRate || '';
+
+  document.getElementById('readingCard').style.display = 'block';
+  document.getElementById('editPanel').classList.remove('open');
+
+  const s = getSettings();
+  document.getElementById('syncBanner').style.display = (s.sheetId && s.googleKey) ? 'flex' : 'none';
+}
+
+// ─── EDIT ─────────────────────────────────────────────────
+function openEdit()  { document.getElementById('editPanel').classList.add('open'); }
+function closeEdit() { document.getElementById('editPanel').classList.remove('open'); }
+function applyEdits() {
+  currentReading = {
+    ...currentReading,
+    systolic:  parseInt(document.getElementById('editSys').value) || null,
+    diastolic: parseInt(document.getElementById('editDia').value) || null,
+    heartRate: parseInt(document.getElementById('editHr').value)  || null,
+  };
+  displayReading(currentReading);
+  toast('Values updated');
+}
+
+// ─── SAVE ─────────────────────────────────────────────────
+async function saveReading() {
+  if (!currentReading) return;
+  const entry = {
+    id: Date.now(),
+    systolic:  currentReading.systolic,
+    diastolic: currentReading.diastolic,
+    heartRate: currentReading.heartRate,
+    timestamp: currentReading.timestamp || Date.now(),
+  };
+  const history = getHistory();
+  history.unshift(entry);
+  saveHistory(history);
+  toast('✦ Reading saved');
+
+  const s = getSettings();
+  if (s.sheetId && s.googleKey) pushToSheets([entry], s);
+}
+
+// ─── HISTORY ──────────────────────────────────────────────
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  const history = getHistory();
+  if (!history.length) {
+    list.innerHTML = `<div class="empty-state"><span class="empty-icon">🩺</span>No readings yet.<br>Use the Capture tab to add your first reading.</div>`;
+    return;
+  }
+  list.innerHTML = history.map(e => {
+    const cat = bpCat(e.systolic, e.diastolic);
+    const d   = new Date(e.timestamp);
+    const ds  = d.toLocaleDateString('en-CA', {month:'short',day:'numeric',year:'numeric'});
+    const ts  = d.toLocaleTimeString('en-CA', {hour:'2-digit',minute:'2-digit'});
+    return `<div class="history-item">
+      <div class="hi-dot" style="background:${cat.color}"></div>
+      <div class="hi-readings">${e.systolic??'?'}<span class="hi-sep">/</span>${e.diastolic??'?'} <span class="hi-hr">♥ ${e.heartRate??'?'}</span></div>
+      <div class="hi-right">
+        <div class="hi-date">${ds}<br>${ts}</div>
+        <div class="hi-cat" style="color:${cat.color}">${cat.label}</div>
+      </div>
+      <button class="hi-del" onclick="deleteEntry(${e.id},event)">×</button>
+    </div>`;
+  }).join('');
+}
+
+function deleteEntry(id, event) {
+  event.stopPropagation();
+  if (!confirm('Delete this reading?')) return;
+  saveHistory(getHistory().filter(e => e.id !== id));
+  renderHistory();
+  toast('Reading deleted');
+}
+
+// ─── TRENDS ───────────────────────────────────────────────
+function renderTrends() {
+  const history = getHistory().slice().reverse();
+  const empty  = document.getElementById('trendsEmpty');
+  const cWrap  = document.getElementById('chartWrap');
+  const sGrid  = document.getElementById('statsGrid');
+
+  if (history.length < 2) {
+    empty.style.display = 'block'; cWrap.style.display = 'none'; sGrid.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none'; cWrap.style.display = 'block'; sGrid.style.display = 'grid';
+
+  const sysV = history.map(e=>e.systolic).filter(Boolean);
+  const diaV = history.map(e=>e.diastolic).filter(Boolean);
+  const hrV  = history.map(e=>e.heartRate).filter(Boolean);
+  const avg  = a => a.length ? Math.round(a.reduce((s,v)=>s+v,0)/a.length) : '—';
+  const last = history[history.length-1];
+
+  sGrid.innerHTML = `
+    <div class="stat-card"><div class="stat-label">Avg Systolic</div><div class="stat-value">${avg(sysV)}</div><div class="stat-sub">over ${sysV.length} readings</div></div>
+    <div class="stat-card"><div class="stat-label">Avg Diastolic</div><div class="stat-value">${avg(diaV)}</div><div class="stat-sub">over ${diaV.length} readings</div></div>
+    <div class="stat-card"><div class="stat-label">Avg Heart Rate</div><div class="stat-value">${avg(hrV)}</div><div class="stat-sub">over ${hrV.length} readings</div></div>
+    <div class="stat-card"><div class="stat-label">Latest</div><div class="stat-value">${last.systolic??'?'}/${last.diastolic??'?'}</div><div class="stat-sub" style="color:${bpCat(last.systolic,last.diastolic).color}">${bpCat(last.systolic,last.diastolic).label}</div></div>`;
+
+  const labels = history.map(e => new Date(e.timestamp).toLocaleDateString('en-CA',{month:'short',day:'numeric'}));
+  if (chartInst) chartInst.destroy();
+  chartInst = new Chart(document.getElementById('bpChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label:'Systolic',   data:history.map(e=>e.systolic),  borderColor:'#4fc3f7', pointBackgroundColor:'#4fc3f7', tension:0.35, fill:false, pointRadius:4 },
+        { label:'Diastolic',  data:history.map(e=>e.diastolic), borderColor:'#81d4fa', pointBackgroundColor:'#81d4fa', tension:0.35, fill:false, pointRadius:4 },
+        { label:'Heart Rate', data:history.map(e=>e.heartRate), borderColor:'#ef5350', pointBackgroundColor:'#ef5350', tension:0.35, fill:false, pointRadius:4, borderDash:[4,3] },
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode:'index', intersect:false },
+      plugins: {
+        legend: { display:false },
+        tooltip: { backgroundColor:'#161e2a', borderColor:'#1e2d3d', borderWidth:1, titleColor:'#5a7a95', bodyColor:'#e8f0f7', padding:10 }
+      },
+      scales: {
+        x: { grid:{color:'#1e2d3d'}, ticks:{color:'#5a7a95', font:{family:'Outfit',size:11}} },
+        y: { grid:{color:'#1e2d3d'}, ticks:{color:'#5a7a95', font:{family:'Fira Code',size:11}}, min:40 }
+      }
+    }
+  });
+}
+
+// ─── GOOGLE SHEETS ────────────────────────────────────────
+async function pushToSheets(entries, s) {
+  const tab  = s.sheetTab || 'Sheet1';
+  const rows = entries.map(e => {
+    const d = new Date(e.timestamp);
+    return [
+      d.toLocaleDateString('en-CA'),
+      d.toLocaleTimeString('en-CA',{hour:'2-digit',minute:'2-digit'}),
+      e.systolic??'', e.diastolic??'', e.heartRate??'',
+      bpCat(e.systolic,e.diastolic).label
+    ];
+  });
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${s.sheetId}/values/${encodeURIComponent(tab)}!A1:append?valueInputOption=USER_ENTERED&key=${s.googleKey}`;
+  try {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({values:rows}) });
+    if (!r.ok) { const e = await r.json().catch(()=>({})); throw new Error(e.error?.message||`Sheets error ${r.status}`); }
+    toast('✓ Synced to Google Sheets');
+    return true;
+  } catch(err) {
+    toast('✕ Sheets: ' + err.message);
+    return false;
+  }
+}
+
+async function syncAllToSheets() {
+  const s = getSettings();
+  if (!s.sheetId || !s.googleKey) { toast('Configure Google Sheets in Settings first'); openSettings(); return; }
+  const h = getHistory();
+  if (!h.length) { toast('No readings to sync'); return; }
+  toast('Syncing ' + h.length + ' readings…');
+  await pushToSheets([...h].reverse(), s);
+}
+
+// ─── CSV ──────────────────────────────────────────────────
+function exportCSV() {
+  const h = getHistory();
+  if (!h.length) { toast('No readings to export'); return; }
+  const csv = 'Date,Time,Systolic,Diastolic,Heart Rate,Category\n' +
+    h.map(e => {
+      const d = new Date(e.timestamp);
+      return [
+        d.toLocaleDateString('en-CA'),
+        d.toLocaleTimeString('en-CA',{hour:'2-digit',minute:'2-digit'}),
+        e.systolic??'', e.diastolic??'', e.heartRate??'',
+        bpCat(e.systolic,e.diastolic).label
+      ].join(',');
+    }).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download = 'bp-readings-' + new Date().toISOString().split('T')[0] + '.csv';
+  a.click();
+  toast('CSV downloaded');
+}
+
+// ─── BP CATEGORY ─────────────────────────────────────────
+function bpCat(sys, dia) {
+  if (!sys && !dia) return { label:'Unknown',       color:'#5a7a95', bg:'rgba(90,122,149,0.15)'   };
+  if (sys > 180 || dia > 120) return { label:'Crisis',   color:'#e53935', bg:'rgba(229,57,53,0.2)'    };
+  if (sys >= 140 || dia >= 90) return { label:'High Stage 2', color:'#ef5350', bg:'rgba(239,83,80,0.15)'  };
+  if (sys >= 130 || dia >= 80) return { label:'High Stage 1', color:'#ff8a65', bg:'rgba(255,138,101,0.15)'};
+  if (sys < 90  || dia < 60)   return { label:'Low BP',   color:'#81d4fa', bg:'rgba(129,212,250,0.15)' };
+  if (sys < 120 && dia < 80)   return { label:'Normal',   color:'#66bb6a', bg:'rgba(102,187,106,0.15)' };
+  return { label:'Elevated', color:'#ffd54f', bg:'rgba(255,213,79,0.15)' };
+}
+
+// ─── SETTINGS ────────────────────────────────────────────
+function openSettings() {
+  const s = getSettings();
+  document.getElementById('sGeminiKey').value = s.geminiKey  || '';
+  document.getElementById('sSheetId').value   = s.sheetId    || '';
+  document.getElementById('sGoogleKey').value = s.googleKey  || '';
+  document.getElementById('sSheetTab').value  = s.sheetTab   || '';
+  document.getElementById('settingsModal').classList.add('open');
+}
+function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+function overlayClick(e) { if (e.target === document.getElementById('settingsModal')) closeSettings(); }
+function saveSettings() {
+  LS.set('bp_settings', {
+    geminiKey: document.getElementById('sGeminiKey').value.trim(),
+    sheetId:   document.getElementById('sSheetId').value.trim(),
+    googleKey: document.getElementById('sGoogleKey').value.trim(),
+    sheetTab:  document.getElementById('sSheetTab').value.trim() || 'Sheet1',
+  });
+  closeSettings();
+  toast('Settings saved');
+}
+
+// ─── STATUS / TOAST ───────────────────────────────────────
+function setStatus(msg, type='') {
+  const el = document.getElementById('status');
+  if (!msg) { el.style.display = 'none'; return; }
+  el.innerHTML = msg; el.className = type; el.style.display = 'block';
+}
+let _tt;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(_tt); _tt = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ─── INIT ─────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  if (!getSettings().geminiKey) setTimeout(() => toast('Tap ⚙ to add your free Gemini API key'), 1000);
+});
+</script>
+</body>
+</html>
